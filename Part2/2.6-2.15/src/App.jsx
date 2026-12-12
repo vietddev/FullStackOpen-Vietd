@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import axios from 'axios'
+import personService from './services/phone'
 
 const App = () => {
 
@@ -8,17 +8,13 @@ const App = () => {
   const [newNumber, setNewNumber] = useState('')
   const [filter, setFilter] = useState('')
 
-  const hook = () => {
-    console.log('effect')
-    axios
-      .get('http://localhost:3001/persons')
-      .then((response) => {
-        console.log('the promise is fulfilled')
-        setPersons(response.data)
+  useEffect(() => {
+    personService
+      .getAll()
+      .then((initialPersons) => {
+        setPersons(initialPersons)
       })
-  }
-
-  useEffect(hook, [])
+  }, [])
   console.log('render', persons.length, 'persons')
 
   const addPerson = (event) => {
@@ -30,16 +26,38 @@ const App = () => {
     }
 
     if (persons.some((person) => person.name === newName)) {
-      alert(`${newName} is already added to phonebook`)
-      return
+      const existingPerson = persons.find(person => person.name === newName)
+
+      if (!window.confirm(`${newName} is already added to phonebook, replace the old number with a new one?`)) {
+        return
+      }
+
+      const changedPerson = {...existingPerson, number: newNumber}
+
+      personService
+        .update(existingPerson.id, changedPerson)
+        .then(returnedPersons => {
+          setPersons(currentPersons => currentPersons.map(person => person.id === existingPerson.id ? returnedPersons : person))
+          setNewName('')
+          setNewNumber('')
+        })
+        .catch(error => {
+          console.log(error)
+        })
+
+        return
     } else if (persons.some((person) => person.number == newNumber)) {
       alert(`${newNumber} is already added to phonebook`)
       return
     }
 
-    setPersons(persons.concat(personObject))
-    setNewName('')
-    setNewNumber('')
+    personService
+      .create(personObject)
+      .then((returnedPersons) => {
+        setPersons(persons.concat(returnedPersons))
+        setNewName('')
+        setNewNumber('')
+      })
   }
   
   const handleNameChange = (event) => {
@@ -59,7 +77,11 @@ const App = () => {
   return (
     <div>
       <h2>Phonebook</h2>
-      <Filter value={filter} onChange={handleFilterChange} />
+      <Filter 
+      value={filter} 
+      onChange={handleFilterChange} 
+      />
+
       <AddANew 
         addPerson={addPerson} 
         newName={newName} 
@@ -67,7 +89,12 @@ const App = () => {
         newNumber={newNumber} 
         handleNumberChange={handleNumberChange}
       />
-      <Numbers namesToShow={namesToShow}/>
+
+      <Numbers 
+      namesToShow={namesToShow}
+      persons={persons}
+      setPersons={setPersons}
+      />
     </div>
   )
 }
@@ -107,12 +134,27 @@ const AddANew = ({
   )
 }
 
-const Numbers = ({namesToShow}) => {
+const Numbers = ({namesToShow, persons, setPersons}) => {
+  const deletePerson = (person) => {
+    if (!window.confirm(`Delete ${person.name}?`)) {
+      return
+    }
+
+    personService
+      .remove(person.id)
+      .then(() => {
+        setPersons(persons.filter(p => p.id != person.id))
+      })
+      .catch(error => {
+        console.error(`Failed to delete person: ${error}`)
+      })
+  }
+
   return (
     <div>
       <h2>Numbers</h2>
         {namesToShow.map((person) => (
-          <p key={person.id}>{person.name}: {person.number}</p>
+          <p key={person.id}>{person.name}: {person.number} <button onClick={() => deletePerson(person)}>delete</button></p>
         ))}
     </div>
   )
