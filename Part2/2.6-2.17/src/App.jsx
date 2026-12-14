@@ -1,5 +1,9 @@
 import { useState, useEffect } from 'react'
 import personService from './services/phone'
+import Numbers from './components/Numbers'
+import Notification from './components/Notification'
+import Filter from './components/Filter'
+import AddANew from './components/AddANew'
 
 const App = () => {
 
@@ -7,6 +11,8 @@ const App = () => {
   const [newName, setNewName] = useState('')
   const [newNumber, setNewNumber] = useState('')
   const [filter, setFilter] = useState('')
+  const [message, setMessage] = useState(null)
+  const [type, setType] = useState('notif')
 
   useEffect(() => {
     personService
@@ -22,7 +28,7 @@ const App = () => {
     const personObject = {
       name: newName,
       number: newNumber,
-      id: persons.length + 1
+      id: Math.max(0, ...persons.map(person => Number(person.id) || 0)) + 1
     }
 
     if (persons.some((person) => person.name === newName)) {
@@ -42,12 +48,19 @@ const App = () => {
           setNewNumber('')
         })
         .catch(error => {
-          console.log(error)
+          setType('error')
+          setMessage(`Failed to update ${changedPerson.name}'s number`)
+          setTimeout(() => {setMessage(null)}, 5000)
         })
+        setType('notif')
+        setMessage(`${changedPerson.name}'s number has been updated`)
+        setTimeout(() => {setMessage(null)}, 5000)
 
         return
-    } else if (persons.some((person) => person.number == newNumber)) {
-      alert(`${newNumber} is already added to phonebook`)
+    } else if (persons.some((person) => person.number === newNumber)) {
+      setType('error')
+      setMessage(`${newNumber} is already added to phonebook`)
+      setTimeout(() => {setMessage(null)}, 5000)
       return
     }
 
@@ -58,6 +71,14 @@ const App = () => {
         setNewName('')
         setNewNumber('')
       })
+      .catch(error => {
+        setType('error')
+        setMessage(`Failed to add ${personObject.name}`)
+        setTimeout(() => {setMessage(null)}, 5000)
+      })
+    setType('notif')
+    setMessage(`Added ${personObject.name}`)
+    setTimeout(() => setMessage(null), 5000)
   }
   
   const handleNameChange = (event) => {
@@ -76,6 +97,7 @@ const App = () => {
 
   return (
     <div>
+      <Notification message={message} type={type}/>
       <h2>Phonebook</h2>
       <Filter 
       value={filter} 
@@ -92,70 +114,10 @@ const App = () => {
 
       <Numbers 
       namesToShow={namesToShow}
-      persons={persons}
       setPersons={setPersons}
+      setMessage={setMessage}
+      setType={setType}
       />
-    </div>
-  )
-}
-
-const Filter = ({value, onChange}) => {
-  return (
-    <div>
-      filter shown with <input value={value} onChange={onChange} />
-    </div>
-  )
-}
-
-const AddANew = ({
-    addPerson,
-    newName,
-    handleNameChange,
-    newNumber,
-    handleNumberChange
-  }) => {
-  return (
-    <div>
-      <h2>add a new</h2>
-      <form onSubmit={addPerson}>
-        <div>
-          name: <input value={newName} onChange={handleNameChange} />
-        </div>
-
-        <div>
-          number: <input value={newNumber} onChange={handleNumberChange}/>
-        </div>
-
-        <div>
-          <button type="submit">add</button>
-        </div>
-      </form>
-    </div>
-  )
-}
-
-const Numbers = ({namesToShow, persons, setPersons}) => {
-  const deletePerson = (person) => {
-    if (!window.confirm(`Delete ${person.name}?`)) {
-      return
-    }
-
-    personService
-      .remove(person.id)
-      .then(() => {
-        setPersons(persons.filter(p => p.id != person.id))
-      })
-      .catch(error => {
-        console.error(`Failed to delete person: ${error}`)
-      })
-  }
-
-  return (
-    <div>
-      <h2>Numbers</h2>
-        {namesToShow.map((person) => (
-          <p key={person.id}>{person.name}: {person.number} <button onClick={() => deletePerson(person)}>delete</button></p>
-        ))}
     </div>
   )
 }
